@@ -93,6 +93,30 @@ If something fails before the migrations, the previous code is restored automati
 restore from the backup folder (`pg_restore --clean -d <db> db.dump`, `tar -xzf app.tar.gz -C /opt`).
 Docker: rebuild instead (`docker compose up -d --build`); migrations run when the container starts.
 
+## Automatic ModSecurity module rebuild (Nginx)
+
+The ModSecurity module only loads into the exact Nginx version it was compiled for. After an update
+changes Nginx's version (`apt upgrade`, unattended upgrades), `nginx -t` fails with
+`module ... version X instead of Y` and the next restart takes every site down.
+
+The Nginx installer and `upgrade.sh` install an apt hook (`/etc/apt/apt.conf.d/99-wafcontrol-modsecurity`)
+that runs after every package operation:
+
+- Nginx version unchanged: nothing happens (a few milliseconds).
+- Nginx version changed: the module is rebuilt in the background (`modules/modsecurity-nginx.sh`, which also
+  keeps libmodsecurity at 3.0.17 or newer), checked with `nginx -t`, and Nginx is restarted. If the build or
+  the check fails, the running Nginx is left alone, the error is logged, and the next apt run tries again.
+
+```bash
+journalctl -t wafcontrol                                   # what the hook did
+sudo /usr/local/sbin/wafcontrol-nginx-module-rebuild       # rebuild now, by hand
+sudo bash modules/nginx-module-hook.sh                     # install the hook on an existing server
+sudo bash modules/nginx-module-hook.sh --remove            # remove it
+```
+
+The rebuild downloads the Nginx and ModSecurity sources. Behind a proxy, export `http_proxy`/`https_proxy`
+before installing the hook, or edit `/etc/wafcontrol/module-rebuild.env`.
+
 ## Nginx / ModSecurity compatibility
 
 The Nginx installer uses the `modsecurity` pkg-config metadata to select the

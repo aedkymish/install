@@ -81,6 +81,16 @@ remove_nginx_wafcontrol_only() {
   local mp
   mp="$(nginx_modules_path || true)"
 
+  if [[ -f /etc/apt/apt.conf.d/99-wafcontrol-modsecurity ]]; then
+    if ask_yn "Remove the automatic ModSecurity module rebuild (apt hook)?" "Y"; then
+      rm -f /etc/apt/apt.conf.d/99-wafcontrol-modsecurity /usr/local/sbin/wafcontrol-nginx-module-check \
+            /usr/local/sbin/wafcontrol-nginx-module-rebuild /etc/wafcontrol/apt-lock-wait.conf \
+            /etc/wafcontrol/module-rebuild.env
+      rm -rf /usr/local/lib/wafcontrol/installer
+      say "Removed the apt hook."
+    fi
+  fi
+
   if [[ -f /etc/nginx/conf.d/wafcontrol.conf ]]; then
     if ask_yn "Remove WAFControl vhost /etc/nginx/conf.d/wafcontrol.conf ?" "Y"; then
       rm -f /etc/nginx/conf.d/wafcontrol.conf

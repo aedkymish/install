@@ -200,3 +200,9 @@ nginx_modules_dir() {
   done
   echo "/usr/lib/nginx/modules"
 }
+
+# Version of nginx the ModSecurity module was last built for and verified with nginx -t.
+# Read by the apt hook (hooks/wafcontrol-nginx-module-check) to rebuild after nginx updates.
+NGINX_MODULE_STAMP="${STATE_DIR}/nginx-module.built-for"
+nginx_version() { nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1; }
+nginx_module_stamp() { mkdir -p "$(dirname "$NGINX_MODULE_STAMP")"; nginx_version > "$NGINX_MODULE_STAMP"; }

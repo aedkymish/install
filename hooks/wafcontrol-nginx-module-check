@@ -1,0 +1,25 @@
+#!/bin/sh
+# wafcontrol-nginx-module-check - run by apt after every package operation
+# (/etc/apt/apt.conf.d/99-wafcontrol-modsecurity).
+#
+# The ModSecurity module only loads into the exact nginx version it was compiled for.
+# When an update changes nginx's version, start a rebuild in the background: apt still
+# holds its lock here, and the build installs packages. Must be fast and never fail apt.
+
+STAMP=/var/lib/wafcontrol-installer/nginx-module.built-for
+
+[ -n "$WAFCONTROL_REBUILDING" ] && exit 0      # apt run by the rebuild itself
+command -v nginx >/dev/null 2>&1 || exit 0
+CURRENT="$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+[ -n "$CURRENT" ] || exit 0
+[ "$(cat "$STAMP" 2>/dev/null)" = "$CURRENT" ] && exit 0
+
+logger -t wafcontrol "nginx is now ${CURRENT} (module built for $(cat "$STAMP" 2>/dev/null || echo unknown)): rebuilding the ModSecurity module" 2>/dev/null || true
+if [ -d /run/systemd/system ] && command -v systemd-run >/dev/null 2>&1; then
+  systemd-run --no-block --collect --quiet --unit="wafcontrol-nginx-module-rebuild-$(date +%s)" \
+    --description="Rebuild the ModSecurity module for nginx ${CURRENT}" \
+    /usr/local/sbin/wafcontrol-nginx-module-rebuild >/dev/null 2>&1 || true
+else
+  setsid nohup /usr/local/sbin/wafcontrol-nginx-module-rebuild >>/var/log/wafcontrol-nginx-module.log 2>&1 </dev/null &
+fi
+exit 0

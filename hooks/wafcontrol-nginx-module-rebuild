@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# wafcontrol-nginx-module-rebuild - rebuild the ModSecurity module for the installed nginx,
+# check the configuration, and restart nginx only if the check passes.
+# Started by wafcontrol-nginx-module-check; can also be run by hand.
+# Log: journalctl -t wafcontrol (systemd) or /var/log/wafcontrol-nginx-module.log
+set -uo pipefail
+
+INSTALLER_DIR=/usr/local/lib/wafcontrol/installer
+STAMP=/var/lib/wafcontrol-installer/nginx-module.built-for
+log() { echo "[$(date '+%F %T')] $*"; logger -t wafcontrol "$*" 2>/dev/null || true; }
+
+# One rebuild at a time; the apt runs of the rebuild trigger the check again.
+exec 9>/run/wafcontrol-nginx-module.lock
+flock -n 9 || { log "A rebuild is already running."; exit 0; }
+export WAFCONTROL_REBUILDING=1
+
+# Proxy settings for downloading the nginx and ModSecurity sources.
+if [[ -f /etc/wafcontrol/module-rebuild.env ]]; then set -a; . /etc/wafcontrol/module-rebuild.env; set +a; fi
+# Wait for the apt run that started us to release its lock instead of failing.
+export APT_CONFIG=/etc/wafcontrol/apt-lock-wait.conf
+
+NVER="$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+log "Rebuilding the ModSecurity module for nginx ${NVER}..."
+if ! bash "$INSTALLER_DIR/modules/modsecurity-nginx.sh"; then
+  log "ERROR: the ModSecurity module could not be rebuilt for nginx ${NVER}; nginx was not restarted. Run $0 by hand to see why."
+  exit 1
+fi
+if ! OUT="$(nginx -t 2>&1)"; then
+  log "ERROR: nginx -t fails with the rebuilt module; nginx was not restarted: ${OUT}"
+  exit 1
+fi
+# A reload keeps the already loaded module: the new one needs a restart.
+# 9>&- : nginx must not inherit the lock, or it would hold it for as long as it runs.
+if [[ -d /run/systemd/system ]]; then
+  systemctl restart nginx 9>&-
+elif [[ -s /run/nginx.pid ]] && kill -0 "$(cat /run/nginx.pid)" 2>/dev/null; then
+  nginx -s quit 9>&-; sleep 2; nginx 9>&-
+else
+  nginx 9>&-
+fi || { log "ERROR: nginx did not restart after the rebuild."; exit 1; }
+echo "$NVER" > "$STAMP"
+log "ModSecurity module rebuilt for nginx ${NVER}; nginx restarted."

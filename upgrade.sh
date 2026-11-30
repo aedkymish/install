@@ -224,6 +224,11 @@ if [[ "$SERVER" == "nginx" ]]; then
       FAILED_ENGINE=1
     fi
   fi
+  if [[ "${FAILED_ENGINE:-0}" -eq 0 ]]; then
+    nginx -t >/dev/null 2>&1 && nginx_module_stamp
+    # Rebuild the module automatically when a later update changes nginx's version.
+    bash "$SELF_DIR/modules/nginx-module-hook.sh" || warn "Could not install the automatic module rebuild."
+  fi
 elif [[ "$SERVER" == "apache" ]]; then
   # mod_security2 comes from the distribution, which backports security fixes into its packages.
   apt-get update -y >/dev/null 2>&1 || true
