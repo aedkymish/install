@@ -319,12 +319,17 @@ else
 fi
 
 if nginx -t; then
+  nginx_module_stamp
   svc_restart nginx
   say "Nginx WAF ready (ModSecurity v3 + CRS)."
 else
   err "nginx -t failed. Check the configuration."
   exit 1
 fi
+
+# Rebuild the module automatically when an update changes nginx's version.
+is_docker_build || bash "$(dirname "${BASH_SOURCE[0]}")/nginx-module-hook.sh" \
+  || warn "Could not install the automatic module rebuild (modules/nginx-module-hook.sh)."
 
 if [[ "$MODE" == "domain" && "$SSL_ENABLE" -eq 1 ]] && ! is_docker_build; then
   say "Installing certbot and enabling SSL for ${DOMAIN}"
