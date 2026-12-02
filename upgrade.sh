@@ -6,7 +6,7 @@
 #   sudo ./upgrade.sh --ref v1.1.0       a tag, branch or commit
 #
 # Steps: backup (code, .env, database, web server/ModSecurity config) -> new code -> Python
-# requirements (in a Python 3.11+ virtualenv) -> migrations -> static files -> panel-only WAF
+# requirements (in a Python 3.12+ virtualenv) -> migrations -> static files -> panel-only WAF
 # exclusions (removes the global exclusions of 1.0.0, which disabled the WAF on those paths for
 # every site) -> libmodsecurity >= 3.0.17 on nginx (older releases have known CVEs) -> restart
 # -> checks. A failure before the database migration puts the previous code (and virtualenv)
@@ -112,7 +112,7 @@ case "$SERVER" in
 esac
 [[ -f "$BACKUP_DIR/webserver.tar.gz" ]] && say "Web server + ModSecurity config: webserver.tar.gz"
 
-# The pinned dependencies (Pillow 13 and others with CVE fixes) need Python 3.11+. Checked before
+# WafControl runs on Django 6.1, which needs Python 3.12+. Checked before
 # anything changes: if no suitable Python can be installed, the upgrade stops here.
 NEW_VENV=0
 if ! _py_ok "$VENV_DIR/bin/python"; then

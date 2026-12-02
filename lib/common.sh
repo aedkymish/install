@@ -134,20 +134,20 @@ gen_pass() {
 }
 
 # ---------- Python ----------
-PYTHON_MIN="3.11"   # WafControl's pinned dependencies (Pillow 13) need Python 3.11+
+PYTHON_MIN="3.12"   # WafControl runs on Django 6.1, which needs Python 3.12+
 
-# A final release >= 3.11 (Ubuntu 22.04's own python3.11 package is 3.11.0rc1).
-_py_ok() { "$1" -c "import sys; v = sys.version_info; sys.exit(0 if v >= (3, 11) and v.releaselevel == 'final' else 1)" 2>/dev/null; }
+# A final (not pre-release) Python >= 3.12.
+_py_ok() { "$1" -c "import sys; v = sys.version_info; sys.exit(0 if v >= (3, 12) and v.releaselevel == 'final' else 1)" 2>/dev/null; }
 _py_pick() {
   local p
-  for p in python3.13 python3.12 python3.11 python3; do
+  for p in python3.14 python3.13 python3.12 python3; do
     command -v "$p" >/dev/null 2>&1 && _py_ok "$p" && "$p" -c "import venv, ensurepip" 2>/dev/null \
       && { command -v "$p"; return 0; }
   done
   return 1
 }
 
-# ensure_python : sets PYTHON_BIN to a Python >= 3.11 with venv support, installing one if needed.
+# ensure_python : sets PYTHON_BIN to a Python >= 3.12 with venv support, installing one if needed.
 # The system python3 is never replaced (Ubuntu's own tools depend on it).
 ensure_python() {
   PYTHON_BIN="$(_py_pick || true)"
@@ -155,8 +155,8 @@ ensure_python() {
   apt-get install -y --no-install-recommends python3 python3-venv python3-dev python3-pip || true
   PYTHON_BIN="$(_py_pick || true)"
   if [[ -z "$PYTHON_BIN" ]]; then
-    say "System Python is older than ${PYTHON_MIN}; installing python3.11 alongside it..."
-    apt-get install -y --no-install-recommends python3.11 python3.11-venv python3.11-dev || true
+    say "System Python is older than ${PYTHON_MIN}; installing python3.12 alongside it..."
+    apt-get install -y --no-install-recommends python3.12 python3.12-venv python3.12-dev || true
     PYTHON_BIN="$(_py_pick || true)"
     . /etc/os-release 2>/dev/null || true
     if [[ -z "$PYTHON_BIN" && "${ID:-}" == "ubuntu" ]]; then
@@ -164,11 +164,15 @@ ensure_python() {
       apt-get install -y --no-install-recommends software-properties-common
       add-apt-repository -y ppa:deadsnakes/ppa
       apt-get update -y
-      apt-get install -y --no-install-recommends python3.11 python3.11-venv python3.11-dev
+      apt-get install -y --no-install-recommends python3.12 python3.12-venv python3.12-dev
     fi
     PYTHON_BIN="$(_py_pick || true)"
   fi
-  [[ -n "$PYTHON_BIN" ]] || { err "Python ${PYTHON_MIN}+ is required and could not be installed on this system."; exit 1; }
+  if [[ -z "$PYTHON_BIN" ]]; then
+    err "Python ${PYTHON_MIN}+ is required and could not be installed on this system."
+    [[ "${ID:-}" == "debian" ]] && err "Debian 12 ships Python 3.11 only: use Debian 13 (trixie) or newer, or Ubuntu 22.04/24.04."
+    exit 1
+  fi
   say "Using $("$PYTHON_BIN" -V) ($PYTHON_BIN)."
 }
 
