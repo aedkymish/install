@@ -8,8 +8,8 @@ It simplifies installation, configuration, and operation of CRS and ModSecurity,
 
 ## Easy Install
 
-Requires Debian 12+ or Ubuntu 22.04+. Python 3.11 or newer is used (installed next to the system
-Python when needed). On Nginx, libmodsecurity is built from the v3.0.17 release when the distribution
+Requires Debian 13+ or Ubuntu 22.04+. WafControl runs on Django 6.1, which needs Python 3.12 or newer
+(installed next to the system Python when needed; Debian 12 only has Python 3.11 and is not supported). On Nginx, libmodsecurity is built from the v3.0.17 release when the distribution
 package is older (every earlier v3 release has published CVEs).
 
 ```bash
@@ -82,7 +82,7 @@ sudo ./upgrade.sh            # --yes for no questions, --ref <tag|branch> for an
 3. Generates and applies the migrations (IP/Geo lists, attack request details) and collects static files.
 4. Replaces the global CRS exclusions of 1.0.0 (ids 1500010/1500011, which disabled the WAF on those paths
    for **every** site) with panel-only exclusions, and makes the ModSecurity audit log writable by nginx.
-5. Security updates: if the virtualenv uses Python older than 3.11, it is recreated with Python 3.11+ (the
+5. Security updates: if the virtualenv uses Python older than 3.12, it is recreated with Python 3.12+ (the
    updated dependencies need it; the old one is kept until the upgrade succeeds). On Nginx, a libmodsecurity
    older than 3.0.17 (every earlier v3 release has published CVEs) is replaced by the v3.0.17 release and the
    nginx module rebuilt; the previous module is restored if `nginx -t` fails. On Apache, the distribution's

@@ -5,9 +5,9 @@
 #   docker build -t wafcontrol .                                   # app from REPO_URL/REPO_BRANCH
 #   docker build -t wafcontrol --build-arg SERVER=apache .          # Apache + ModSecurity2
 #   docker build -t wafcontrol --build-context app=../wafcontrol .  # app from a local checkout
-#   --build-arg BASE_IMAGE=debian:trixie-slim (or ubuntu:24.04)     # another supported distribution
+#   --build-arg BASE_IMAGE=ubuntu:24.04                             # another supported distribution
 
-ARG BASE_IMAGE=debian:bookworm-slim
+ARG BASE_IMAGE=debian:trixie-slim
 
 # Empty unless overridden with --build-context app=<path>.
 FROM scratch AS app
